@@ -20,6 +20,7 @@ internal sealed class CalendarEventConfiguration : IEntityTypeConfiguration<Cale
         builder.Property(e => e.Attendees).HasColumnType("jsonb");
         builder.Property(e => e.Reminders).HasConversion(Converters.Reminders, Converters.RemindersComparer).HasColumnType("jsonb");
         builder.Ignore(e => e.IsForWholeHousehold);
+        builder.Ignore(e => e.DomainEvents);
 
         builder.HasOne<EventSeries>().WithMany().HasForeignKey(e => e.SeriesId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(e => new { e.HouseholdId, e.StartUtc, e.EndUtc }).HasDatabaseName("ix_calendar_events_household_start_end");

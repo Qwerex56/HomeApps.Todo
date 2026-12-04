@@ -21,7 +21,10 @@ public sealed class TodoTests(TodoFactory factory) : IClassFixture<TodoFactory>
         Assert.Equal("todo", json!["id"]!.GetValue<string>());
         Assert.Equal("1.0.0", json["version"]!.GetValue<string>());
         Assert.Equal(["tasks.read", "tasks.write", "tasks.manage"], json["permissions"]!.AsArray().Select(p => p!["id"]!.GetValue<string>()));
-        Assert.Equal("HomeApps.Todo.Contracts.TaskCompleted", json["events"]!["publishes"]![0]!.GetValue<string>());
+        Assert.Equal(
+            ["HomeApps.Todo.Contracts.CalendarEventAdded", "HomeApps.Todo.Contracts.TaskAdded", "HomeApps.Todo.Contracts.TaskAssigned",
+                "HomeApps.Todo.Contracts.TaskCompleted", "HomeApps.Todo.Contracts.TaskReopened"],
+            json["events"]!["publishes"]!.AsArray().Select(e => e!.GetValue<string>()));
     }
 
     [Fact]

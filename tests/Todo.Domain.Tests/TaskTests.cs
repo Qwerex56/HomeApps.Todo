@@ -23,7 +23,36 @@ public sealed class TaskTests
         Assert.Equal((h.Id, h.Shared.Id, "Kupić mleko", "2 litry\npółtłuste"), (task.HouseholdId, task.ListId, task.Title.Value, task.Notes!.Value));
         Assert.Equal((due, TaskPriority.High, (Guid?)h.Other.UserId, 3.5m), (task.Due, task.Priority, task.AssigneeId, task.Position));
         Assert.Equal((TodoStatus.Open, h.Member.UserId, A.Now), (task.Status, task.CreatedBy, task.CreatedAt));
-        Assert.Empty(task.DomainEvents);
+        Assert.Equal(
+            [new TaskAdded(task.Id, h.Id, h.Shared.Id, true, h.Member.UserId, A.Now), new TaskAssigned(task.Id, h.Id, h.Shared.Id, true, h.Other.UserId, h.Member.UserId, A.Now)],
+            task.DomainEvents);
+    }
+
+    [Fact]
+    public void Assigning_oneself_announces_nothing_and_another_person_once()
+    {
+        var h = new AHousehold(_time);
+        var task = NewTask(h.Shared, h.Member, _time);
+        task.ClearDomainEvents();
+
+        task.Assign(h.Shared, h.Member, h.Member.UserId, _time);
+        task.Assign(h.Shared, h.Member, h.Other.UserId, _time);
+        task.Assign(h.Shared, h.Member, h.Other.UserId, _time);
+
+        Assert.Equal(h.Other.UserId, Assert.IsType<TaskAssigned>(Assert.Single(task.DomainEvents)).AssigneeId);
+    }
+
+    [Fact]
+    public void Reopen_announces_the_task_open_again()
+    {
+        var h = new AHousehold(_time);
+        var task = NewTask(h.Shared, h.Member, _time);
+        task.Complete(h.Shared, h.Member, _time);
+        task.ClearDomainEvents();
+
+        task.Reopen(h.Shared, h.Other, _time);
+
+        Assert.Equal(h.Other.UserId, Assert.IsType<TaskReopened>(Assert.Single(task.DomainEvents)).ReopenedBy);
     }
 
     [Fact]
@@ -137,6 +166,7 @@ public sealed class TaskTests
     {
         var h = new AHousehold(_time);
         var task = NewTask(h.Shared, h.Member, _time);
+        task.ClearDomainEvents();
         _time.Advance(TimeSpan.FromHours(1));
 
         Assert.True(task.Complete(h.Shared, h.Other, _time).IsSuccess);
@@ -152,6 +182,7 @@ public sealed class TaskTests
     {
         var h = new AHousehold(_time);
         var task = NewTask(h.Private, h.Member, _time);
+        task.ClearDomainEvents();
 
         task.Complete(h.Private, h.Member, _time);
 

@@ -1,4 +1,5 @@
 using FluentResults;
+using HomeApps.BuildingBlocks.Domain;
 using Todo.Domain.Common;
 
 namespace Todo.Domain.Events;
@@ -8,8 +9,10 @@ namespace Todo.Domain.Events;
 /// Local time and IANA zone are the truth; <see cref="StartUtc"/> and <see cref="EndUtc"/> are denormalised for queries.
 /// A private event is visible to its author only.
 /// </summary>
-public sealed class CalendarEvent
+public sealed class CalendarEvent : IHasDomainEvents
 {
+    private readonly List<IDomainEvent> _domainEvents = [];
+
     private CalendarEvent() { }
 
     private CalendarEvent(Guid id, Guid householdId, Guid createdBy, DateTimeOffset now)
@@ -21,6 +24,10 @@ public sealed class CalendarEvent
     }
 
     public Guid Id { get; private set; }
+
+    public IReadOnlyList<IDomainEvent> DomainEvents => _domainEvents;
+
+    public void ClearDomainEvents() => _domainEvents.Clear();
 
     public Guid HouseholdId { get; private set; }
 
@@ -97,6 +104,11 @@ public sealed class CalendarEvent
         var now = time.GetUtcNow();
         var created = new CalendarEvent(Guid.CreateVersion7(now), householdId, actor.UserId, now);
         created.Apply(validTitle.Value, description, location, timeZoneId!, startUtc, endUtc, isAllDay, isPrivate, attendees, rems.Value);
+        if (!isPrivate)
+        {
+            created._domainEvents.Add(new CalendarEventAdded(created.Id, householdId, actor.UserId, startUtc));
+        }
+
         return created;
     }
 

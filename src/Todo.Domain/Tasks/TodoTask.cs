@@ -110,13 +110,16 @@ public sealed class TodoTask : IHasDomainEvents
         }
 
         var now = time.GetUtcNow();
-        return new TodoTask(Guid.CreateVersion7(now), list, validTitle.Value, actor.UserId, position, now)
+        var task = new TodoTask(Guid.CreateVersion7(now), list, validTitle.Value, actor.UserId, position, now)
         {
             Notes = validNotes.Value,
             Due = due,
             Priority = priority,
             AssigneeId = assigneeId,
         };
+        task._domainEvents.Add(new TaskAdded(task.Id, task.HouseholdId, task.ListId, list.IsShared, actor.UserId, now));
+        task.Assigned(list, actor, now);
+        return task;
     }
 
     /// <summary>Changes what the task says and when it is due. Assignment, status and place have their own methods.</summary>
@@ -226,6 +229,7 @@ public sealed class TodoTask : IHasDomainEvents
         {
             AssigneeId = assigneeId;
             UpdatedAt = time.GetUtcNow();
+            Assigned(list, actor, UpdatedAt);
         }
 
         return Result.Ok();
@@ -338,6 +342,7 @@ public sealed class TodoTask : IHasDomainEvents
         CompletedBy = null;
         CompletedAt = null;
         UpdatedAt = time.GetUtcNow();
+        _domainEvents.Add(new TaskReopened(Id, HouseholdId, ListId, list.IsShared, actor.UserId, UpdatedAt));
         return Result.Ok();
     }
 
@@ -382,6 +387,15 @@ public sealed class TodoTask : IHasDomainEvents
     /// A hard delete. On a shared list only the task's author or an admin; on a private list its owner. Only checks;
     /// the handler removes.
     /// </summary>
+    /// <summary>Someone else now has the task: they are told (an assignment to oneself announces nothing).</summary>
+    private void Assigned(TodoList list, Actor actor, DateTimeOffset at)
+    {
+        if (AssigneeId is { } assignee && assignee != actor.UserId)
+        {
+            _domainEvents.Add(new TaskAssigned(Id, HouseholdId, ListId, list.IsShared, assignee, actor.UserId, at));
+        }
+    }
+
     public Result CanDelete(TodoList list, Actor actor)
     {
         var allowed = Allowed(list, actor);

@@ -61,7 +61,9 @@ public static class TodoPlugin
             new PluginNotificationCategory(EventReminderNotification, new LocalizedText("Przypomnienia o wydarzeniach", "Event reminders")),
             new PluginNotificationCategory(TaskReminderNotification, new LocalizedText("Przypomnienia o zadaniach", "Task reminders")),
         ],
-        Mcp = new PluginMcp(["add_task", "my_tasks", "complete_task"]),
-        Events = new PluginEvents([typeof(TaskCompleted)], [typeof(MemberLeft), typeof(MemberJoined), typeof(MemberRoleChanged), typeof(HouseholdArchived), typeof(HouseholdRestored), typeof(UserDisabled), typeof(UserEnabled), typeof(UserErased)]),
+        Mcp = new PluginMcp([
+            "add_task", "my_tasks", "complete_task", "household_tasks", "update_task", "reopen_task", "delete_task", "lists", "agenda", "add_event",
+        ]),
+        Events = new PluginEvents([typeof(CalendarEventAdded), typeof(TaskAdded), typeof(TaskAssigned), typeof(TaskCompleted), typeof(TaskReopened)], [typeof(MemberLeft), typeof(MemberJoined), typeof(MemberRoleChanged), typeof(HouseholdArchived), typeof(HouseholdRestored), typeof(UserDisabled), typeof(UserEnabled), typeof(UserErased)]),
     };
 }
