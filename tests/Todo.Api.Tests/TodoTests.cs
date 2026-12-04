@@ -19,7 +19,7 @@ public sealed class TodoTests(TodoFactory factory) : IClassFixture<TodoFactory>
         var json = await factory.CreateClient().GetFromJsonAsync<JsonNode>("/plugins/todo/manifest");
 
         Assert.Equal("todo", json!["id"]!.GetValue<string>());
-        Assert.Equal("1.0.0", json["version"]!.GetValue<string>());
+        Assert.Equal("1.1.0", json["version"]!.GetValue<string>());
         Assert.Equal(["tasks.read", "tasks.write", "tasks.manage"], json["permissions"]!.AsArray().Select(p => p!["id"]!.GetValue<string>()));
         Assert.Equal(
             ["HomeApps.Todo.Contracts.CalendarEventAdded", "HomeApps.Todo.Contracts.TaskAdded", "HomeApps.Todo.Contracts.TaskAssigned",
