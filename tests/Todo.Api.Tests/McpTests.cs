@@ -24,10 +24,13 @@ public sealed class McpTests(TodoFactory factory) : IClassFixture<TodoFactory>
 
         var tools = await mcp.ListToolsAsync();
 
-        Assert.Equal(["add_task", "my_tasks", "complete_task"], json!["mcp"]!["tools"]!.AsArray().Select(t => t!.GetValue<string>()));
+        Assert.Equal(["add_task", "my_tasks", "complete_task", "household_tasks", "update_task", "reopen_task", "delete_task", "lists", "agenda", "add_event"],
+            json!["mcp"]!["tools"]!.AsArray().Select(t => t!.GetValue<string>()));
         Assert.Equal(TodoPlugin.Manifest.Mcp!.Tools.Order(StringComparer.Ordinal), tools.Select(t => t.Name).Order(StringComparer.Ordinal));
         Assert.True(tools.Single(t => t.Name == "my_tasks").ProtocolTool.Annotations!.ReadOnlyHint);
         Assert.False(tools.Single(t => t.Name == "complete_task").ProtocolTool.Annotations!.DestructiveHint);
+        Assert.True(tools.Single(t => t.Name == "delete_task").ProtocolTool.Annotations!.DestructiveHint);
+        Assert.All(["household_tasks", "lists", "agenda"], name => Assert.True(tools.Single(t => t.Name == name).ProtocolTool.Annotations!.ReadOnlyHint));
     }
 
     [Fact]
@@ -155,6 +158,52 @@ public sealed class McpTests(TodoFactory factory) : IClassFixture<TodoFactory>
         Assert.Equal(TodoStatus.Done, tasks.Single(t => t.Id == milk).Status);
         Assert.Equal(TodoStatus.Done, tasks.Single(t => t.Id == twin).Status);
         Assert.Equal(TodoStatus.Open, tasks.Single(t => t.Title == "Odkurzyć" && t.Id != twin).Status);
+    }
+
+    [Fact]
+    public async Task Household_tasks_update_reopen_and_delete_work_by_title()
+    {
+        var h = await AHousehold.SwitchedOnAsync(factory);
+        var home = await h.HomeListAsync();
+        await h.AddTaskAsync(h.Member, home.Id, "Kupić mleko", new { assigneeId = h.Other });
+        await using var mcp = await Connect(h.Member);
+        var tomorrow = Today().AddDays(1);
+
+        var listed = await mcp.CallTextAsync("household_tasks", new Dictionary<string, object?>());
+        var lists = await mcp.CallTextAsync("lists", new Dictionary<string, object?>());
+        var changed = await mcp.CallTextAsync("update_task", new Dictionary<string, object?>
+        {
+            ["task"] = "kupić mleko", ["title"] = "Kupić mleko 2%", ["due"] = $"{tomorrow:yyyy-MM-dd}", ["assignee"] = "me", ["priority"] = "high",
+        });
+        await mcp.CallTextAsync("complete_task", new Dictionary<string, object?> { ["task"] = "Kupić mleko 2%" });
+        var reopened = await mcp.CallTextAsync("reopen_task", new Dictionary<string, object?> { ["task"] = "Kupić mleko 2%" });
+        var task = Assert.Single(await h.TasksAsync(h.Member));
+        var deleted = await mcp.CallTextAsync("delete_task", new Dictionary<string, object?> { ["task"] = task.Id.ToString() });
+
+        Assert.Contains("- Kupić mleko (list Dom, for Olek) id ", listed.Text, StringComparison.Ordinal);
+        Assert.Contains("- Dom (shared, 1 open) id ", lists.Text, StringComparison.Ordinal);
+        Assert.Equal(("Changed \"Kupić mleko 2%\" in Mieszkanie.", false), changed);
+        Assert.Equal(("Open again: \"Kupić mleko 2%\" in Mieszkanie.", false), reopened);
+        Assert.Equal((tomorrow, h.Member, TaskPriority.High, TodoStatus.Open), (task.DueDate!.Value, task.AssigneeId!.Value, task.Priority, task.Status));
+        Assert.Equal(("Deleted \"Kupić mleko 2%\" in Mieszkanie.", false), deleted);
+        Assert.Empty(await h.TasksAsync(h.Member));
+    }
+
+    [Fact]
+    public async Task Add_event_and_agenda_show_it_with_the_tasks_due()
+    {
+        var h = await AHousehold.SwitchedOnAsync(factory);
+        await using var mcp = await Connect(h.Member);
+        var tomorrow = Today().AddDays(1);
+        await h.AddTaskAsync(h.Member, (await h.HomeListAsync()).Id, "Zapłacić rachunki", new { dueDate = tomorrow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
+
+        var added = await mcp.CallTextAsync("add_event", new Dictionary<string, object?> { ["title"] = "Dentysta", ["start"] = $"{tomorrow:yyyy-MM-dd} 10:00", ["minutes"] = 30 });
+        var agenda = await mcp.CallTextAsync("agenda", new Dictionary<string, object?> { ["days"] = 3 });
+
+        Assert.Equal(($"Added \"Dentysta\" to the calendar of Mieszkanie on {tomorrow:yyyy-MM-dd} 10:00.", false), added);
+        Assert.Contains($"- {tomorrow:yyyy-MM-dd} 10:00-10:30: Dentysta (event) id ", agenda.Text, StringComparison.Ordinal);
+        Assert.Contains($"- {tomorrow:yyyy-MM-dd}: Zapłacić rachunki (task) id ", agenda.Text, StringComparison.Ordinal);
+        Assert.Contains(factory.Published, e => e is HomeApps.Todo.Contracts.CalendarEventAdded added && added.HouseholdId == h.Id);
     }
 
     [Fact]
