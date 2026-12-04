@@ -8,7 +8,7 @@ name: homeapps-todo
 
 services:
   todo:
-    image: homeapps/todo:1.0.0
+    image: homeapps/todo
     build:
       context: .
       additional_contexts:

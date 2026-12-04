@@ -1,6 +1,6 @@
 # The Todo plugin's image. The HomeApps kit comes from the local feed (HomeApps' scripts/pack.sh), passed in as an
 # extra build context named "homeapps"; compose.yaml does that, or by hand:
-#   docker build --build-context homeapps=$HOME/.homeapps/packages -t homeapps/todo:1.0.0 .
+#   docker build --build-context homeapps=$HOME/.homeapps/packages -t homeapps/todo .
 # The UI is not built here: its build in src/Todo.Api/wwwroot/ui is committed (npm run build in src/Todo.Web).
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
