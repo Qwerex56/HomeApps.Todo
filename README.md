@@ -192,27 +192,38 @@ Every download, including the first one, goes through the same guard:
 
 Dla JARVIS-a i innych klientów MCP, z tokenem osoby (też delegowanym), te same sprawdzenia uprawnień co API. Dom,
 listę i osobę podaje się nazwą (bez względu na wielkość liter) albo id; gdy nazwa pasuje do kilku, narzędzie zwraca
-listę do wyboru zamiast zgadywać. Pominięty dom = jedyny dom osoby (`add_task`) albo wszystkie jej domy z włączonym
-Todo (`my_tasks`, `complete_task`).
+listę do wyboru zamiast zgadywać. Pominięty dom = jedyny dom osoby (`add_task`, `household_tasks`, `lists`, `agenda`,
+`add_event`) albo wszystkie jej domy z włączonym Todo (`my_tasks`, `complete_task`, `update_task`, `reopen_task`,
+`delete_task`).
 
 | Narzędzie | Argumenty | Co |
 |---|---|---|
 | `add_task` | `title`, `list?`, `household?`, `due?` (`2026-11-13` albo `2026-11-13 18:00`), `assignee?` (imię, id albo `me`) | dodaje zadanie; bez `list` tylko gdy w domu jest jedna lista |
 | `my_tasks` | `when?` (`today`, `week`, `all`, data), `household?` | otwarte zadania przypisane do osoby, z id; „dziś” = lokalna data serwera |
 | `complete_task` | `task` (tytuł albo id), `household?` | odhacza otwarte zadanie |
+| `household_tasks` | `household?`, `list?`, `status?` (`open`, `done`, `all`) | zadania na listach, które osoba widzi, z osobą przypisaną i id (tylko odczyt) |
+| `update_task` | `task`, `household?`, `title?`, `notes?`, `due?` (`none` usuwa), `priority?` (`normal`, `high`), `assignee?` (`nobody` zdejmuje) | zmienia podane pola, reszta bez zmian |
+| `reopen_task` | `task`, `household?` | otwiera ponownie zrobione zadanie |
+| `delete_task` | `task`, `household?` | usuwa zadanie (destrukcyjne: JARVIS pyta) |
+| `lists` | `household?` | listy wspólne i własne prywatne, z liczbą otwartych zadań (tylko odczyt) |
+| `agenda` | `from?` (data), `days?` (1-31, domyślnie 7), `household?` | wydarzenia (domu, prywatne osoby, zaimportowane) i zadania z terminem; czas w strefie z ustawień planera osoby albo `Planner:DefaultTimeZone` |
+| `add_event` | `title`, `start` (`2026-11-13 18:00` albo sama data = cały dzień), `minutes?` (60), `location?`, `private?`, `household?` | dodaje wydarzenie do kalendarza domu |
 
 Asystent (token z `act`) zmienia zadania, ale nie włącza ani nie wyłącza pluginu. Ręcznie: MCP Inspector,
 Streamable HTTP `http://localhost:5400/plugins/todo/mcp`, nagłówek `Authorization: Bearer <token z przeglądarki>`.
 
-Zdarzenia: publikuje `HomeApps.Todo.Contracts.TaskCompleted` (tylko zadania z list wspólnych), słucha
-`MemberLeft` i `MemberJoined` z Households.
+Zdarzenia (HomeApps 3.1+ przenosi je na bus zdarzeń domu, tylko identyfikatory): publikuje
+`HomeApps.Todo.Contracts.TaskAdded`, `TaskAssigned` (zdarzenie osobiste osoby, której przypisano zadanie; przypisanie
+samego siebie nic nie ogłasza), `TaskCompleted`, `TaskReopened` (wszystkie tylko dla list wspólnych) i
+`CalendarEventAdded` (tylko wydarzenia dla całego domu, nie prywatne i nie serie); słucha `MemberLeft` i `MemberJoined`
+z Households. Na busie typy to `task_added`, `task_assigned`, `task_completed`, `task_reopened`, `calendar_event_added`.
 
 ## Układ
 
 | Projekt | Co |
 |---|---|
 | `src/Todo.Domain` | listy (`TodoList`) i zadania (`TodoTask`): kto co widzi i zmienia, archiwum, wyjście z domu (T5) |
-| `src/Todo.Contracts` | wiadomości dla innych usług (`TaskCompleted`) |
+| `src/Todo.Contracts` | wiadomości dla innych usług (`TaskAdded`, `TaskAssigned`, `TaskCompleted`, `TaskReopened`, `CalendarEventAdded`) |
 | `src/Todo.Application` | manifest (`TodoPlugin`), komendy i zapytania MediatR (folder na każdą: `Lists/CreateList/CreateListCommand.cs`, `…Validator.cs`, `…Handler.cs`), porty w `Abstractions` |
 | `src/Todo.Infrastructure` | `TodoDbContext` (`PluginDbContext`), repozytoria, migracje, konsumenci Households, sprzątanie T5, `CalendarReminderJob`, `ExternalCalendarSyncJob` |
 | `src/Todo.Api` | host pluginu i endpointy; `wwwroot/ui` to zbudowane UI |
